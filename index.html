@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Draw Game</title>
+  <style>
+    body { font-family: Arial; text-align: center; }
+    canvas { border: 2px solid black; cursor: crosshair; }
+  </style>
+</head>
+<body>
+
+<h2>Draw Game</h2>
+
+<input id="username" placeholder="Enter name" />
+<button onclick="joinGame()">Join</button>
+<button onclick="startGame()">Start Game</button>
+<button onclick="clearCanvas()">Clear</button>
+
+<br><br>
+
+<canvas id="canvas" width="800" height="500"></canvas>
+
+<script src="http://localhost:5000/socket.io/socket.io.js"></script>
+<script>
+const socket = io("http://localhost:5000");
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let drawing = false;
+let isDrawer = false;
+
+function joinGame() {
+  const username = document.getElementById("username").value;
+  socket.emit("join-game", username);
+}
+
+function startGame() {
+  socket.emit("start-game");
+}
+
+function clearCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  socket.emit("clear-canvas");
+}
+
+canvas.addEventListener("mousedown", (e) => {
+  if (!isDrawer) return;
+  drawing = true;
+});
+
+canvas.addEventListener("mouseup", () => {
+  drawing = false;
+});
+
+canvas.addEventListener("mousemove", (e) => {
+  if (!drawing || !isDrawer) return;
+
+  const rect = canvas.getBoundingClientRect();
+
+  const data = {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+  };
+
+  drawDot(data.x, data.y);
+  socket.emit("draw", data);
+});
+
+function drawDot(x, y) {
+  ctx.fillStyle = "black";
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+socket.on("draw", (data) => {
+  drawDot(data.x, data.y);
+});
+
+socket.on("clear-canvas", () => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+});
+
+socket.on("game-started", ({ drawerId }) => {
+  isDrawer = socket.id === drawerId;
+  alert(isDrawer ? "You are the drawer!" : "Guess the word!");
+});
+</script>
+
+</body>
+</html>
